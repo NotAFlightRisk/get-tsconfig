@@ -1259,6 +1259,230 @@ export default testSuite('createFilesMatcher', ({ describe }) => {
 		});
 	});
 
+	describe('.json', ({ test }) => {
+		test('should not match', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				include: ['src/*.json'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles.length).toBe(0);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+			expect(matches(
+				fixture.getPath('src/data.json'),
+			)).toBe(undefined);
+		});
+
+		test('should match with resolveJsonModule', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+				include: ['src/*.json'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles).toStrictEqual([
+				slash(fixture.getPath('src/data.json')),
+			]);
+
+			assertFilesMatch(
+				createFilesMatcher({
+					config: tsconfig,
+					path: tsconfigPath,
+				}),
+				tsFiles,
+			);
+		});
+
+		test('should match glob include', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+				include: ['src/**/*.json'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/nested/data.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles).toStrictEqual([
+				slash(fixture.getPath('src/nested/data.json')),
+			]);
+
+			assertFilesMatch(
+				createFilesMatcher({
+					config: tsconfig,
+					path: tsconfigPath,
+				}),
+				tsFiles,
+			);
+		});
+
+		test('only matches the include patterns ending in .json', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+				include: ['ts/*.ts', 'json/*.json'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'ts/index.ts': '',
+				'ts/data.json': '{}',
+				'json/data.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles).toStrictEqual([
+				slash(fixture.getPath('json/data.json')),
+				slash(fixture.getPath('ts/index.ts')),
+			]);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+
+			assertFilesMatch(matches, tsFiles);
+			expect(matches(
+				fixture.getPath('ts/data.json'),
+			)).toBe(undefined);
+		});
+
+		test('shouldnt match include that doesnt end in .json', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+				include: ['src'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.json': '{}',
+				'src/index.ts': '',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles).toStrictEqual([
+				slash(fixture.getPath('src/index.ts')),
+			]);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+
+			assertFilesMatch(matches, tsFiles);
+			expect(matches(
+				fixture.getPath('src/data.json'),
+			)).toBe(undefined);
+		});
+
+		test('shouldnt match default include', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles.length).toBe(0);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+			expect(matches(
+				fixture.getPath('src/data.json'),
+			)).toBe(undefined);
+		});
+
+		test('matches .json if explicitly in "files"', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				files: ['src/data.json'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.json': '{}',
+				'src/no-match.json': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles).toStrictEqual([
+				slash(fixture.getPath('src/data.json')),
+			]);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+
+			assertFilesMatch(matches, tsFiles);
+			expect(matches(
+				fixture.getPath('src/no-match.json'),
+			)).toBe(undefined);
+		});
+
+		test('shouldnt match .JSON', async () => {
+			const tsconfig: TsConfigJsonResolved = {
+				compilerOptions: {
+					resolveJsonModule: true,
+				},
+				include: ['src/*.JSON'],
+			};
+
+			await using fixture = await createFixture({
+				'tsconfig.json': createTsconfigJson(tsconfig),
+				'src/data.JSON': '{}',
+			});
+
+			const tsconfigPath = fixture.getPath('tsconfig.json');
+			const tsFiles = getTscMatchingFiles(tsconfigPath);
+			expect(tsFiles.length).toBe(0);
+
+			const matches = createFilesMatcher({
+				config: tsconfig,
+				path: tsconfigPath,
+			});
+			expect(matches(
+				fixture.getPath('src/data.JSON'),
+			)).toBe(undefined);
+		});
+	});
+
 	describe('extends', ({ test }) => {
 		test('must be resolved', async () => {
 			expect(
