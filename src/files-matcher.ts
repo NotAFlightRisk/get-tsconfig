@@ -103,6 +103,8 @@ const isImplicitGlobPattern = /(?:^|\/)[^.*?]+$/;
 
 const matchAllGlob = '**/*';
 
+const jsonExtension = '.json';
+
 const anyCharacter = '[^/]';
 
 const noPeriodOrSlash = '[^./]';
@@ -207,6 +209,13 @@ export const createFilesMatcher = (
 		})
 		: undefined;
 
+	// https://github.com/microsoft/TypeScript/blob/c63de15a992d37f0d6cec03ac7631872838602cb/src/compiler/commandLineParser.ts#L3935-L3952
+	const jsonIncludePatterns = (
+		includeSpec && includePatterns
+			? includePatterns.filter((_, index) => includeSpec[index].endsWith(jsonExtension))
+			: undefined
+	);
+
 	return (
 		filePath: string,
 	) => {
@@ -222,10 +231,15 @@ export const createFilesMatcher = (
 			return config;
 		}
 
+		const isJson = filePath.endsWith(jsonExtension);
 		if (
 
 			// Invalid extension (case sensitive)
-			!extensions.some(extension => filePath.endsWith(extension))
+			(
+				isJson
+					? !compilerOptions?.resolveJsonModule
+					: !extensions.some(extension => filePath.endsWith(extension))
+			)
 
 			// Matches exclude
 			|| excludePatterns.some(pattern => pattern.test(filePath))
@@ -233,9 +247,10 @@ export const createFilesMatcher = (
 			return;
 		}
 
+		const patterns = isJson ? jsonIncludePatterns : includePatterns;
 		if (
-			includePatterns
-			&& includePatterns.some(pattern => pattern.test(filePath))
+			patterns
+			&& patterns.some(pattern => pattern.test(filePath))
 		) {
 			return config;
 		}
