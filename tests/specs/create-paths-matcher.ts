@@ -362,6 +362,30 @@ export default testSuite('paths', ({ describe, test }) => {
 		]);
 	});
 
+	test('pattern longer than the specifier', async () => {
+		await using fixture = await createFixture({
+			'src/lib/lib.ts': '',
+			'tsconfig.json': createTsconfigJson({
+				compilerOptions: {
+					paths: {
+						'@/*': ['./src/*'],
+						'@/lib/*/lib': ['./vendor/*'],
+					},
+				},
+			}),
+		});
+
+		const tsconfig = getTsconfig(fixture.path);
+		expect(tsconfig).not.toBeNull();
+
+		const matcher = createPathsMatcher(tsconfig!)!;
+
+		const resolvedAttempts = await getTscResolution('@/lib/lib', fixture.path);
+		expect(matcher('@/lib/lib')).toStrictEqual([
+			resolvedAttempts[0].filePath.slice(0, -3),
+		]);
+	});
+
 	test('doesnt match current directory', async () => {
 		await using fixture = await createFixture({
 			'tsconfig.json': createTsconfigJson({
